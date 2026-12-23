@@ -1,0 +1,44 @@
+# fractionex.io on the Hostinger VPS (moved off Vercel, Dec 2026). Lives on the server as
+# /opt/fractionex/compose.yml, its own compose project. It joins the n8n stack's network
+# (root_default), where Traefik routes by Host and issues certificates with its
+# mytlschallenge resolver. No port is published on the host. No settings or secrets: the site
+# has none.
+#
+# www.fractionex.io is the address; fractionex.io redirects to it permanently, as on Vercel.
+# The image tag comes from /opt/fractionex/.env (APP_TAG), written by deploy.sh.
+
+name: fractionex
+
+services:
+  app:
+    image: ghcr.io/edwardjanes/fractionex:${APP_TAG:?set APP_TAG in /opt/fractionex/.env}
+    restart: unless-stopped
+    mem_limit: 320m
+    memswap_limit: 320m
+    stop_grace_period: 20s
+    networks:
+      - traefik
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=root_default
+      - traefik.http.services.fractionex.loadbalancer.server.port=3000
+      - traefik.http.routers.fractionex.rule=Host(`www.fractionex.io`)
+      - traefik.http.routers.fractionex.entrypoints=websecure
+      - traefik.http.routers.fractionex.tls.certresolver=mytlschallenge
+      - traefik.http.routers.fractionex.service=fractionex
+      - traefik.http.routers.fractionex-apex.rule=Host(`fractionex.io`)
+      - traefik.http.routers.fractionex-apex.entrypoints=websecure
+      - traefik.http.routers.fractionex-apex.tls.certresolver=mytlschallenge
+      - traefik.http.routers.fractionex-apex.service=fractionex
+      - traefik.http.routers.fractionex-apex.middlewares=fractionex-to-www
+      - traefik.http.middlewares.fractionex-to-www.redirectregex.regex=^https://fractionex\.io/(.*)
+      - traefik.http.middlewares.fractionex-to-www.redirectregex.replacement=https://www.fractionex.io/$${1}
+      - traefik.http.middlewares.fractionex-to-www.redirectregex.permanent=true
+
+networks:
+  traefik:
+    external: true
+    name: root_default

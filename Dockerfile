@@ -78,6 +78,11 @@ FROM node:${NODE_VERSION} AS runner
 # Set working directory
 WORKDIR /app
 
+# The commit this image was built from, reported by /api/health (deploy/vps/deploy.sh checks it).
+ARG APP_COMMIT_SHA=""
+ENV APP_COMMIT_SHA=$APP_COMMIT_SHA
+ENV NEXT_TELEMETRY_DISABLED=1
+
 # Set production environment variables
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -109,6 +114,9 @@ USER node
 
 # Expose port 3000 to allow HTTP traffic
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Start Next.js standalone server
 CMD ["node", "server.js"]
