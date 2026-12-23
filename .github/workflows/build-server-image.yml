@@ -6,7 +6,7 @@ name: Build server image
 
 on:
   push:
-    branches: [main, chore/vps-hosting]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
